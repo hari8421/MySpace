@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'app.stillroom.android'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.stillroom.android'
+        minSdk 28
+        targetSdk 35
+        versionCode 2
+        versionName '1.1'
+    }
+
+    sourceSets.main.assets.srcDirs = ['../dist']
+    androidResources { noCompress += ['m4a'] }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    def localPassword = file('signing/password')
+    if (localPassword.exists()) {
+        signingConfigs {
+            personal {
+                storeFile file('signing/stillroom.p12')
+                storePassword localPassword.text.trim()
+                keyAlias 'stillroom'
+                keyPassword storePassword
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.personal
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

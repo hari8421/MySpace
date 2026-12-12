@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f8f8f1" />
+    <meta
+      name="description"
+      content="Your personal space to meditate, listen, read, and journal."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>Stillroom · My sanctuary</title>
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="sidebar">
+      <a class="brand" href="#home" aria-label="Stillroom home"
+        ><img src="icon.svg" alt="" />Stillroom</a
+      >
+      <div class="nav-caption">Workspace</div>
+      <nav id="desktop-nav" aria-label="Workspace"></nav>
+      <div class="sidebar-foot">
+        <div id="mini-player"></div>
+        <button class="device" data-action="device">
+          <span data-icon="device"></span> On this device
+          <span data-icon="chevron"></span>
+        </button>
+      </div>
+    </aside>
+    <header class="mobile-brand">
+      <a class="brand" href="#home"><img src="icon.svg" alt="" />Stillroom</a
+      ><button
+        class="icon-btn mobile-sound"
+        data-action="toggle-audio"
+        aria-label="Play music"
+        hidden
+      ></button
+      ><button
+        class="icon-btn"
+        data-action="device"
+        aria-label="Device and offline settings"
+      >
+        <span data-icon="device"></span>
+      </button>
+    </header>
+    <main id="main" tabindex="-1"></main>
+    <nav id="mobile-nav" aria-label="Mobile workspace"></nav>
+    <dialog id="dialog"><div id="dialog-body"></div></dialog>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <audio id="audio" preload="metadata"></audio>
+    <input type="file" id="music-folder" webkitdirectory multiple hidden />
+    <input
+      type="file"
+      id="music-files"
+      accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus,.aiff,.alac"
+      multiple
+      hidden
+    />
+    <input
+      type="file"
+      id="book-files"
+      accept=".txt,.epub,text/plain,application/epub+zip"
+      multiple
+      hidden
+    />
+    <script src="book-data.js"></script>
+    <script src="vendor/jszip.min.js" defer></script>
+    <script type="module" src="app.js"></script>
+    <noscript>Enable JavaScript to open Stillroom.</noscript>
+  </body>
+</html>
