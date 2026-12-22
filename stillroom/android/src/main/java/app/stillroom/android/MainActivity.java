@@ -35,7 +35,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    private static final int BOOKS = 1, SONGS = 2, FOLDER = 3, SAVE = 4;
+    private static final int BOOKS = 1, SONGS = 2, FOLDER = 3, SAVE = 4,
+            PRACTICE_TRACK = 5, PHOTOS = 6, DEFAULT_PHOTO = 7;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private WebView web;
     private DocumentFiles documents;
@@ -113,6 +114,9 @@ public final class MainActivity extends Activity {
             case "folder": pick(FOLDER); break;
             case "songs": pick(SONGS); break;
             case "books": pick(BOOKS); break;
+            case "practice-track": pick(PRACTICE_TRACK); break;
+            case "calendar-photos": pick(PHOTOS); break;
+            case "calendar-default": pick(DEFAULT_PHOTO); break;
             case "release": documents.release(command.getString("batch")); break;
             case "save": startExport(command.getString("name"),command.getString("text")); break;
             case "speak": speak(command.getString("text")); break;
@@ -129,8 +133,10 @@ public final class MainActivity extends Activity {
         if (request == FOLDER) intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         else {
             intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType(request == SONGS ? "audio/*" : "*/*");
-            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+            if (request == PHOTOS || request == DEFAULT_PHOTO) intent.setType("image/*");
+            else if (request == SONGS || request == PRACTICE_TRACK) intent.setType("audio/*");
+            else intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, request != PRACTICE_TRACK && request != DEFAULT_PHOTO);
             if (request == BOOKS) intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                     "application/epub+zip", "text/plain", "application/octet-stream","application/zip"});
         }
@@ -184,10 +190,19 @@ public final class MainActivity extends Activity {
             return;
         }
         if (result != RESULT_OK || intent == null) return;
-        if (request != SONGS && request != FOLDER && request != BOOKS) return;
+        final String kind;
+        switch (request) {
+            case SONGS:
+            case FOLDER: kind = "songs"; break;
+            case BOOKS: kind = "books"; break;
+            case PRACTICE_TRACK: kind = "practice-track"; break;
+            case PHOTOS: kind = "calendar-photos"; break;
+            case DEFAULT_PHOTO: kind = "calendar-default"; break;
+            default: return;
+        }
         io.execute(() -> {
             try {
-                JSONObject detail = documents.select(intent,request == FOLDER,request == BOOKS ? "books" : "songs");
+                JSONObject detail = documents.select(intent, request == FOLDER, kind);
                 runOnUiThread(() -> {
                     if (isDestroyed()) return;
                     if (detail.optJSONArray("files").length() == 0) message("No matching files found.");

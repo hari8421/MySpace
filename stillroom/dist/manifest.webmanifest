@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Stillroom — My sanctuary",
   "short_name": "Stillroom",
-  "description": "Meditation, music, books and a private journal.",
+  "description": "Meditation, music, books, a private journal and a photo calendar.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

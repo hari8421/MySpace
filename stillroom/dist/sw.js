@@ -1,5 +1,5 @@
-const CACHE='stillroom-shell-81580dbde9cc';
-const FILES=["android-files.js","app.js", "art/hero.webp", "art/journal.webp", "art/listen.webp", "art/meditate.webp", "art/read.webp", "audio/evening-drift.m4a", "audio/forest-rain.m4a", "audio/shoreline.m4a", "book-data.js", "books/daiva-dasakam.txt", "books/the-secret-garden.txt", "books/the-time-machine.txt", "books/veena-poovu.txt", "core.js", "fonts/dm-sans.ttf", "fonts/dm-serif.ttf", "icon-192.png", "icon-512.png", "icon.svg", "icons.js", "index.html", "journal.js", "manifest.webmanifest", "meditate.js", "music.js", "reader.js", "styles.css", "vendor/jszip.min.js"];
+const CACHE='stillroom-shell-v1.2.0';
+const FILES=["android-files.js","app.js", "art/hero.webp", "art/journal.webp", "art/listen.webp", "art/meditate.webp", "art/read.webp", "audio/evening-drift.m4a", "audio/forest-rain.m4a", "audio/om-chant.m4a", "audio/shoreline.m4a", "book-data.js", "books/daiva-dasakam.txt", "books/the-secret-garden.txt", "books/the-time-machine.txt", "books/veena-poovu.txt", "calendar.js", "core.js", "fonts/dm-sans.ttf", "fonts/dm-serif.ttf", "icon-192.png", "icon-512.png", "icon.svg", "icons.js", "index.html", "journal.js", "manifest.webmanifest", "meditate.js", "music.js", "reader.js", "styles.css", "vendor/jszip.min.js"];
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);

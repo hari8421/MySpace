@@ -1,4 +1,6 @@
 const art = {
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h1m3 0h1m3 0h1M7 17h1m3 0h1"/>',
+  photo: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/>',
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
   lotus:
     '<path d="M12 15C7.5 11 9 6 12 3c3 3 4.5 8 0 12Z"/><path d="M12 20C6.5 20 3 16 2 10c5.5 0 9 3.5 10 10Zm0 0c5.5 0 9-4 10-10-5.5 0-9 3.5-10 10Z"/>',

@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#f8f8f1" />
     <meta
       name="description"
-      content="Your personal space to meditate, listen, read, and journal."
+      content="Your personal space to meditate, listen, read, journal, and plan your month."
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -55,6 +55,9 @@
     <dialog id="dialog"><div id="dialog-body"></div></dialog>
     <div id="notice" role="status" aria-live="polite"></div>
     <audio id="audio" preload="metadata"></audio>
+    <input type="file" id="practice-track" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac,.ogg,.opus" hidden />
+    <input type="file" id="calendar-photos" accept="image/*" multiple hidden />
+    <input type="file" id="calendar-default" accept="image/*" hidden />
     <input type="file" id="music-folder" webkitdirectory multiple hidden />
     <input
       type="file"

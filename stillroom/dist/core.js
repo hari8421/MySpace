@@ -1,4 +1,4 @@
-import {android, androidCommand} from "./android-files.js";
+import { android, androidCommand } from "./android-files.js";
 import { icon } from "./icons.js";
 export { icon };
 export const $ = (selector) => document.querySelector(selector);
@@ -205,16 +205,26 @@ export const dayStamp = (date) =>
     day: "numeric",
     year: "numeric",
   }).format(new Date(date));
-export function pageTop(title, descr) {
+// Use local civil dates for journal days, including around midnight and DST.
+export function dayKey(date) {
+  const d = new Date(date);
+  const two = (v) => String(v).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+export function pageTop(title, descr, action = "") {
   return (
-    '<div class="topbar"><div class="date">' +
-    icon("sun") +
+    '<div class="topbar"><a class="date" href="#calendar" data-action="today" aria-label="Open calendar for ' +
     esc(today()) +
-    "</div>" +
+    '">' +
+    icon("calendar") +
+    esc(today()) +
+    "</a>" +
     button("add", "Add content", "plus", "btn btn-light btn-small") +
-    '</div><header class="page-title"><h1>' +
+    '</div><header class="page-title"><div class="title-line"><h1>' +
     esc(title) +
-    "</h1><p>" +
+    "</h1>" +
+    action +
+    "</div><p>" +
     esc(descr) +
     "</p></header>"
   );

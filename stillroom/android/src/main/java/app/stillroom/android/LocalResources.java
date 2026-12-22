@@ -87,7 +87,7 @@ final class LocalResources {
                 }
                 headers.put("Content-Range", "bytes " + start + "-" + end + "/" + length);
             }
-            // The three bundled soundscapes are each smaller than one megabyte.
+            // The bundled soundscapes are each smaller than one megabyte.
             byte[] bytes = new byte[end - start + 1];
             try (InputStream in = descriptor.createInputStream()) {
                 java.io.DataInputStream data = new java.io.DataInputStream(in);

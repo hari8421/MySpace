@@ -1,4 +1,4 @@
-import { android, androidCommand } from "./android-files.js";
+import { android, androidCommand, onAndroidFiles } from "./android-files.js";
 import {
   $,
   icon,
@@ -11,7 +11,22 @@ import {
   attrId,
   esc,
   formatTime,
+  closeModal,
+  dialogTop,
+  notify,
+  data,
+  pref,
+  savePref,
+  refresh,
+  route,
 } from "./core.js";
+
+import {
+  addMeditationTrack,
+  matchesTrack,
+  meditationTracks,
+  pauseMusic,
+} from "./music.js";
 
 const practices = [
   {
@@ -76,20 +91,97 @@ const practices = [
     ],
   },
 ];
-export function meditatePage() {
+const lengths = [1, 3, 5, 10, 15, 20, 30, 45, 60];
+
+function timedPractice(track, minutes) {
+  const om = track?.id === "om";
+  return {
+    id: "timed",
+    title: om
+      ? "Om meditation"
+      : track
+        ? "Music meditation"
+        : "Silent meditation",
+    type: "Timed practice",
+    minutes,
+    intro: om
+      ? "Listen to the hum or softly chant along."
+      : track
+        ? "Let your attention settle on the sound."
+        : "Let your breath find a natural rhythm.",
+    instructions: om
+      ? [
+          "Follow the sound of Om as it softens into a hum.",
+          "Notice the silence between each repetition.",
+          "Let the sound fade. Rest your attention on your breath.",
+        ]
+      : [
+          "Notice the rise and fall of your breath.",
+          "If your mind wanders, gently return your attention to this moment.",
+        ],
+  };
+}
+
+async function practiceSettings() {
+  const [tracks, selected, duration, guided] = await Promise.all([
+    meditationTracks(),
+    pref("meditation-track", "om"),
+    pref("meditation-minutes", 5),
+    pref("meditation-guided", false),
+  ]);
+  const track = tracks.find((t) => t.id === selected);
+  const minutes = lengths.includes(duration) ? duration : 5;
+  return { tracks, track, minutes, guided };
+}
+
+export async function meditatePage() {
+  const { track, minutes, guided } = await practiceSettings();
+  const timed = timedPractice(track, minutes);
+  const durations = lengths
+    .map(
+      (m) =>
+        `<option value="${m}" ${minutes === m ? "selected" : ""}>${m} min</option>`,
+    )
+    .join("");
   return (
-    pageTop("Meditate", "Find a practice that fits the time you have.") +
-    '<section class="feature"><div class="feature-copy"><div class="eyebrow"><span class="feature-line"></span>Featured practice</div><h2>Mountain stillness</h2><p>A quiet breathing practice by the lake.</p><div class="feature-actions">' +
-    button(
-      "practice",
-      "Begin practice",
-      "play",
-      "btn btn-dark",
-      attrId("mountain"),
+    pageTop(
+      "Meditate",
+      "Choose a sound and a timer, or follow a guided practice.",
     ) +
-    '<span class="duration">' +
-    icon("clock") +
-    "5 min</span></div></div></section>" +
+    `<section class="feature timed-practice"><div class="feature-copy">
+      <div class="eyebrow"><span class="feature-line"></span>Timed practice</div>
+      <h2>${timed.title}</h2><p>${timed.intro}</p>
+      <div class="feature-actions">
+        ${button("practice", "Begin practice", "play", "btn btn-dark", attrId("timed"))}
+        <label class="select-wrap">
+          <select id="practice-minutes" aria-label="Practice duration">${durations}</select>
+          ${icon("down")}
+        </label>
+      </div>
+    </div></section>` +
+    section(
+      "Meditation track",
+      button(
+        "add-practice-track",
+        "Add track",
+        "plus",
+        "btn btn-light btn-small",
+      ),
+    ) +
+    `<div class="list-panel">
+      <button class="practice-row track-picker" data-action="pick-practice-track" aria-label="Choose meditation track">
+        <span class="option-icon">${icon(track ? "waves" : "lotus")}</span>
+        <span><strong>${esc(track?.title || "Silence")}</strong>
+          <small>${track ? esc(track.subtitle || "Your music") + " · Loops during practice" : "Practice without music"}</small>
+        </span><span class="change-track">Change ${icon("chevron")}</span>
+      </button>
+      ${
+        track
+          ? `<label class="guided-setting"><input type="checkbox" id="guided-track" ${guided ? "checked" : ""}>
+        Use this track in guided practices too</label>`
+          : ""
+      }
+    </div>` +
     section("Guided practices") +
     '<div class="practice-list">' +
     practices
@@ -114,6 +206,87 @@ export function meditatePage() {
     "</div>"
   );
 }
+document.addEventListener("change", async (e) => {
+  const input = e.target;
+  if (input.id !== "practice-minutes" && input.id !== "guided-track") return;
+  input.setAttribute("aria-busy", "true");
+  try {
+    if (input.id === "practice-minutes")
+      await savePref("meditation-minutes", Number(input.value));
+    else await savePref("meditation-guided", input.checked);
+  } catch {
+    notify("Could not save your practice settings.");
+    refresh();
+  } finally {
+    input.removeAttribute("aria-busy");
+  }
+});
+
+on("pick-practice-track", async (el) => {
+  const { tracks, track } = await practiceSettings();
+  if (!el.isConnected) return;
+  const choices = [
+    { id: "silent", title: "Silence", subtitle: "No background audio" },
+    ...tracks,
+  ];
+  const current = track?.id || "silent";
+  function options(query) {
+    return (
+      choices
+        .filter((t) => matchesTrack(t, query))
+        .map(
+          (t) =>
+            `<button class="menu-option" data-action="set-practice-track" ${attrId(t.id)} aria-pressed="${current === t.id}">
+        <span class="option-icon">${icon(t.id === "silent" ? "lotus" : t.file ? "waves" : "note")}</span>
+        <span><strong>${esc(t.title)}</strong><small>${esc(t.subtitle || t.folder)}</small></span>
+        ${current === t.id ? icon("check") : ""}
+      </button>`,
+        )
+        .join("") ||
+      '<p class="small-note" role="status">No matching tracks.</p>'
+    );
+  }
+  modal(
+    "Choose a track",
+    dialogTop("Choose a track") +
+      `<label class="search-field">${icon("search")}<input type="search" id="practice-search"
+      aria-label="Search tracks" placeholder="Search tracks" autocomplete="off"></label>
+    <div class="practice-options">${options("")}</div>` +
+      button("add-practice-track", "Add track", "plus", "btn btn-light"),
+  );
+  $("#practice-search").oninput = (e) => {
+    $(".practice-options").innerHTML = options(e.target.value);
+  };
+});
+async function selectTrack(id) {
+  await savePref("meditation-track", id);
+  closeModal();
+  if (route() === "meditate") refresh();
+}
+on("set-practice-track", (el) => selectTrack(el.dataset.id));
+on("add-practice-track", () => {
+  closeModal();
+  if (android) return androidCommand("practice-track");
+  $("#practice-track").click();
+});
+async function importRecording([file]) {
+  if (!file) return;
+  try {
+    const id = await addMeditationTrack(file);
+    if (!id) return;
+    await selectTrack(id);
+    notify("Meditation track selected and available in Listen.");
+  } catch {
+    notify("Could not save the meditation track.");
+  }
+}
+onAndroidFiles("practice-track", importRecording);
+$("#practice-track").onchange = (e) => {
+  const files = Array.from(e.target.files);
+  e.target.value = "";
+  importRecording(files);
+};
+
 let session;
 function stopVoice() {
   if (android) return androidCommand("silence");
@@ -121,7 +294,7 @@ function stopVoice() {
 }
 function say(text) {
   if (!session?.voice) return;
-  if (android) return androidCommand("speak", {text});
+  if (android) return androidCommand("speak", { text });
   if (!("speechSynthesis" in window)) return;
   stopVoice();
   const u = new SpeechSynthesisUtterance(text);
@@ -132,6 +305,12 @@ function say(text) {
 function teardown() {
   if (!session) return;
   clearInterval(session.timer);
+  if (session.audio) {
+    session.audio.pause();
+    session.audio.removeAttribute("src");
+    session.audio.load();
+    if (session.url) URL.revokeObjectURL(session.url);
+  }
   stopVoice();
   session = null;
 }
@@ -194,9 +373,36 @@ function tick() {
     say(instruction);
   }
 }
-on("practice", (el) => {
-  const p = practices.find((v) => v.id === el.dataset.id);
-  if (!p) return;
+async function playSessionAudio(active) {
+  if (!active.audio) return;
+  try {
+    if (!active.audio.src) {
+      const track = active.track;
+      if (track.file) active.audio.src = track.file;
+      else {
+        const record = await data("audioFiles", track.id);
+        if (session !== active || active.audio.src) return;
+        if (!record?.blob) throw new Error("Missing track");
+        active.url = URL.createObjectURL(record.blob);
+        active.audio.src = active.url;
+      }
+    }
+    if (active.started) await active.audio.play();
+  } catch (error) {
+    if (session === active && error.name !== "AbortError")
+      $("#session-sound").textContent =
+        "This track couldn’t play. Your timer will continue in silence.";
+  }
+}
+on("practice", async (el) => {
+  const { track, minutes, guided } = await practiceSettings();
+  const timed = el.dataset.id === "timed";
+  const p = timed
+    ? timedPractice(track, minutes)
+    : practices.find((v) => v.id === el.dataset.id);
+  if (!p || !el.isConnected || $("#dialog").open) return;
+  const sound = (timed || guided) && track;
+  if (sound || timed) pauseMusic();
   modal(
     p.title,
     '<div class="session-scene">' +
@@ -216,16 +422,34 @@ on("practice", (el) => {
             'aria-pressed="false"',
           )
         : "") +
-      "</div></div>",
+      "</div>" +
+      (sound
+        ? `<div id="session-sound" class="session-sound" role="status">
+          <audio id="session-audio" loop></audio>
+          ${icon("waves")}<span>${esc(sound.title)}</span>
+          <input type="range" min="0" max="1" step=".05" value=".6" aria-label="Track volume" id="track-volume">
+        </div>`
+        : "") +
+      "</div>",
     { className: "session-dialog", onClose: teardown },
   );
   session = {
     practice: p,
+    track: sound,
+    audio: $("#session-audio"),
     elapsed: 0,
     started: Date.now(),
     voice: false,
     last: null,
   };
+  if (session.audio) {
+    const volume = $("#track-volume");
+    session.audio.volume = Number(volume.value);
+    volume.oninput = () => {
+      session.audio.volume = Number(volume.value);
+    };
+    playSessionAudio(session);
+  }
   session.timer = setInterval(tick, 200);
   tick();
 });
@@ -234,9 +458,11 @@ on("pause-session", (el) => {
   if (session.started) {
     session.elapsed = elapsed();
     session.started = null;
+    session.audio?.pause();
     stopVoice();
   } else {
     session.started = Date.now();
+    playSessionAudio(session);
     session.last = null;
   }
   el.innerHTML =

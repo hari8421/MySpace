@@ -10,8 +10,9 @@ android {
         applicationId 'app.stillroom.android'
         minSdk 28
         targetSdk 35
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
+        manifestPlaceholders = [appLabel: 'Stillroom']
     }
 
     sourceSets.main.assets.srcDirs = ['../dist']
@@ -19,6 +20,16 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
+    }
+    // The preview can be installed alongside the original, even when built
+    // without the private release key.
+    buildTypes {
+        preview {
+            initWith release
+            applicationIdSuffix '.preview'
+            manifestPlaceholders = [appLabel: 'Stillroom Preview']
+            matchingFallbacks = ['release']
+        }
     }
     def localPassword = file('signing/password')
     if (localPassword.exists()) {

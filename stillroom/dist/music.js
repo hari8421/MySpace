@@ -26,7 +26,6 @@ import {
   uid,
   refresh,
   go,
-  route,
   formatTime,
 } from "./core.js";
 const sounds = [
@@ -54,7 +53,17 @@ const sounds = [
     art: "listen",
     duration: 64,
   },
+  {
+    id: "om",
+    title: "Om chant",
+    subtitle: "Synthesized mantra",
+    keywords: "ohm aum",
+    file: "audio/om-chant.m4a",
+    art: "meditate",
+    duration: 30,
+  },
 ];
+let search = "";
 const audio = $("#audio");
 let current = sounds[0],
   objectUrl,
@@ -67,9 +76,10 @@ let current = sounds[0],
   importing = false;
 function allSongs() {
   const ids = new Set(tracks.map((t) => t.id));
+  const ordered = new Set(collection.order);
   return [
     ...collection.order.filter((id) => ids.has(id)),
-    ...tracks.filter((t) => !collection.order.includes(t.id)).map((t) => t.id),
+    ...tracks.filter((t) => !ordered.has(t.id)).map((t) => t.id),
   ];
 }
 function currentList() {
@@ -101,21 +111,55 @@ function syncPlayingPlaylist() {
   queue = nextQueue;
 }
 async function selectPlaylist(id) {
+  search = "";
   selected = id;
   await savePref("active-playlist", id);
   refresh();
 }
-const getTrack = (id) =>
-  sounds.find((t) => t.id === id) || tracks.find((t) => t.id === id);
+let trackIndex = new Map(sounds.map((t) => [t.id, t]));
+const getTrack = (id) => trackIndex.get(id);
 async function loadMusic() {
   [tracks, collection] = await Promise.all([
     data("songs"),
     pref("music-collection", { order: [], lists: [] }),
   ]);
+  trackIndex = new Map([...sounds, ...tracks].map((t) => [t.id, t]));
   selected ??= await pref("active-playlist", "all");
   if (selected !== "all" && selected !== "unfiled" && !currentList())
     selected = "all";
   syncPlayingPlaylist();
+}
+
+// A practice borrows a library track, never the Listen queue or its playhead.
+export function pauseMusic() {
+  ++sequence;
+  audio.pause();
+}
+export async function meditationTracks() {
+  await loadMusic();
+  return [...sounds, ...allSongs().map(getTrack)];
+}
+function matches(query, ...parts) {
+  const text = parts.join(" ").normalize("NFC").toLocaleLowerCase();
+  return query
+    .trim()
+    .normalize("NFC")
+    .toLocaleLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+}
+export const matchesTrack = (track, query) =>
+  matches(query, track.title, track.folder, track.subtitle, track.keywords);
+function searchLibrary() {
+  const lists = collection.lists.filter((l) => matches(search, l.name));
+  const members = new Set(lists.flatMap((l) => l.ids));
+  return {
+    lists,
+    songs: allSongs().filter(
+      (id) => members.has(id) || matchesTrack(getTrack(id), search),
+    ),
+    soundscapes: sounds.filter((t) => matchesTrack(t, search)),
+  };
 }
 
 async function changeCollection(stores, update) {
@@ -185,6 +229,7 @@ export function miniPlayer() {
 async function play(id, ids, toggle = true) {
   const t = getTrack(id);
   if (!t) return;
+  const token = ++sequence;
   if (ids?.length) queue = ids.slice();
   if (current.id === id && audio.getAttribute("src") && !audio.error) {
     if (isPlaying() && toggle) {
@@ -195,7 +240,6 @@ async function play(id, ids, toggle = true) {
     await audio.play();
     return;
   }
-  const token = ++sequence;
   let src = t.file;
   if (!src) {
     const record = await data("audioFiles", id);
@@ -213,7 +257,9 @@ async function play(id, ids, toggle = true) {
   audio.src = src;
   audio.loop = !!t.file;
   if (old) URL.revokeObjectURL(old);
-  if (route() === "music") refresh();
+  // Leave the search input and keyboard in place when the queue advances.
+  const playerPanel = $(".full-player");
+  if (playerPanel) playerPanel.outerHTML = player();
   miniPlayer();
   try {
     await audio.play();
@@ -234,11 +280,22 @@ on("next-track", () => advance(1));
 on("prev-track", () => advance(-1));
 on("play-track", (el) => {
   const id = el.dataset.id;
+  if (search.trim()) {
+    const { songs, soundscapes } = searchLibrary();
+    queueScope = null;
+    return play(id, getTrack(id).file ? soundscapes.map((s) => s.id) : songs);
+  }
   queueScope = sounds.some((sound) => sound.id === id) ? null : selected;
   return play(
     id,
     queueScope === null ? sounds.map((sound) => sound.id) : songsIn(queueScope),
   );
+});
+on("play-matches", () => {
+  const { songs } = searchLibrary();
+  if (!songs.length) return;
+  queueScope = null;
+  return play(songs[0], songs, false);
 });
 on("play-playlist", () => {
   const ids = songsIn(selected);
@@ -315,7 +372,7 @@ function player() {
 }
 function trackRow(t, i, ids) {
   const names =
-    selected === "all"
+    selected === "all" || search.trim()
       ? collection.lists
           .filter((list) => list.ids.includes(t.id))
           .map((list) => list.name)
@@ -334,18 +391,20 @@ function trackRow(t, i, ids) {
     "</strong><small>" +
     esc(subtitle) +
     '</small></div><div class="row-actions">' +
-    ib(
-      "move-up",
-      "Move " + t.title + " up",
-      "up",
-      attrId(t.id) + (i === 0 ? " disabled" : ""),
-    ) +
-    ib(
-      "move-down",
-      "Move " + t.title + " down",
-      "down",
-      attrId(t.id) + (i === ids.length - 1 ? " disabled" : ""),
-    ) +
+    (search.trim()
+      ? ""
+      : ib(
+          "move-up",
+          "Move " + t.title + " up",
+          "up",
+          attrId(t.id) + (i === 0 ? " disabled" : ""),
+        ) +
+        ib(
+          "move-down",
+          "Move " + t.title + " down",
+          "down",
+          attrId(t.id) + (i === ids.length - 1 ? " disabled" : ""),
+        )) +
     ib(
       "track-options",
       "Manage playlists for " + t.title,
@@ -371,8 +430,49 @@ function playlistCard(id, name, count, symbol) {
     "</small></span></button>"
   );
 }
-export async function musicPage() {
-  await loadMusic();
+function trackList(ids) {
+  return (
+    '<div class="list-panel">' +
+    ids.map((id, i) => trackRow(getTrack(id), i, ids)).join("") +
+    "</div>"
+  );
+}
+function listCard(list) {
+  return playlistCard(list.id, list.name, songsIn(list.id).length, "list");
+}
+function searchResults() {
+  const { lists, songs, soundscapes } = searchLibrary();
+  if (!lists.length && !songs.length && !soundscapes.length)
+    return (
+      '<div class="empty" role="status"><span class="empty-mark">' +
+      icon("search") +
+      "</span><h3>No matches</h3><p>Try a different song, folder, playlist or soundscape.</p>" +
+      button("clear-music-search", "Clear search", "", "text-btn") +
+      "</div>"
+    );
+  return (
+    (lists.length
+      ? section("Playlists") +
+        '<div class="playlist-grid">' +
+        lists.map(listCard).join("") +
+        "</div>"
+      : "") +
+    (songs.length
+      ? section(
+          songs.length + (songs.length === 1 ? " song" : " songs"),
+          button(
+            "play-matches",
+            "Play results",
+            "play",
+            "btn btn-dark btn-small",
+          ),
+        ) + trackList(songs)
+      : "") +
+    (soundscapes.length ? soundTiles(soundscapes) : "")
+  );
+}
+function library() {
+  if (search.trim()) return searchResults();
   const list = currentList();
   const ids = songsIn(selected);
   const title =
@@ -393,9 +493,7 @@ export async function musicPage() {
       songsIn("unfiled").length,
       "folder",
     ),
-    ...collection.lists.map((l) =>
-      playlistCard(l.id, l.name, songsIn(l.id).length, "list"),
-    ),
+    ...collection.lists.map(listCard),
   ];
   const emptyMessage = list
     ? "Choose songs from your library or import music directly into this playlist."
@@ -403,8 +501,6 @@ export async function musicPage() {
       ? "Songs that haven’t been added to a playlist appear here."
       : "Choose a music folder or add individual audio files to build your library.";
   return (
-    pageTop("Listen", "Play a soundscape or make space for your own music.") +
-    player() +
     section(
       "Your playlists",
       button("playlist-new", "New playlist", "plus", "btn btn-small btn-light"),
@@ -432,18 +528,21 @@ export async function musicPage() {
     button("import-tracks", "Add files", "plus", "btn btn-light btn-small") +
     "</div></div>" +
     (ids.length
-      ? '<div class="list-panel">' +
-        ids.map((id, i) => trackRow(getTrack(id), i, ids)).join("") +
-        "</div>"
+      ? trackList(ids)
       : '<div class="empty"><span class="empty-mark">' +
         icon("headphones") +
         "</span><p>" +
         emptyMessage +
         "</p></div>") +
     "</section>" +
+    soundTiles(sounds)
+  );
+}
+function soundTiles(items) {
+  return (
     section("Soundscapes") +
     '<div class="sounds-grid">' +
-    sounds
+    items
       .map(
         (t) =>
           '<div class="sound-tile">' +
@@ -465,6 +564,32 @@ export async function musicPage() {
     "</div>"
   );
 }
+export async function musicPage() {
+  await loadMusic();
+  return (
+    pageTop("Listen", "Play a soundscape or make space for your own music.") +
+    '<label class="search-field music-search">' +
+    icon("search") +
+    '<input id="music-search" type="search" aria-label="Search music" autocomplete="off" ' +
+    'placeholder="Search music and playlists" value="' +
+    esc(search) +
+    '"></label>' +
+    player() +
+    '<div id="music-library">' +
+    library() +
+    "</div>"
+  );
+}
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "music-search") return;
+  search = e.target.value;
+  $("#music-library").innerHTML = library();
+});
+on("clear-music-search", () => {
+  search = $("#music-search").value = "";
+  $("#music-library").innerHTML = library();
+  $("#music-search").focus();
+});
 on("select-playlist", (el) => selectPlaylist(el.dataset.id));
 on("import-folder", () => {
   closeModal();
@@ -480,7 +605,7 @@ on("import-tracks", () => {
   if (android) return androidCommand("songs");
   $("#music-files").click();
 });
-async function importMusic(files) {
+async function importMusic(files, forPractice = false) {
   if (importing) {
     notify("Please wait for the current import.");
     return;
@@ -499,13 +624,17 @@ async function importMusic(files) {
     }
     const existing = new Map(tracks.map((t) => [t.key, t.id]));
     const existingIds = new Set();
-    let count = 0;
-    const targetId = selected;
+    let count = 0,
+      importedId;
+    // A recording added from Meditate belongs to the library, never to a
+    // playlist the user happened to browse earlier.
+    const targetId = forPractice ? "all" : selected;
     for (const f of accepted) {
       const filename = f.webkitRelativePath || f.name,
         key = [filename, f.size, f.lastModified].join("|");
       if (existing.has(key)) {
-        existingIds.add(existing.get(key));
+        importedId = existing.get(key);
+        existingIds.add(importedId);
         continue;
       }
       const digest = await crypto.subtle.digest(
@@ -531,6 +660,7 @@ async function importMusic(files) {
         const target = latest.lists.find((l) => l.id === targetId);
         if (target && !target.ids.includes(id)) target.ids.push(id);
       });
+      importedId = id;
       existing.set(key, id);
       count++;
     }
@@ -547,6 +677,10 @@ async function importMusic(files) {
         }
       });
     }
+    if (forPractice) {
+      return importedId;
+    }
+    search = "";
     go("music");
     notify(
       linked
@@ -559,7 +693,7 @@ async function importMusic(files) {
           : "These songs are already in your library.",
     );
   } catch (e) {
-    go("music");
+    if (!forPractice) go("music");
     notify(
       e.name === "QuotaExceededError"
         ? "Device storage is full. Songs already saved are in your library."
@@ -568,6 +702,9 @@ async function importMusic(files) {
   } finally {
     importing = false;
   }
+}
+export async function addMeditationTrack(file) {
+  return importMusic([file], true);
 }
 onAndroidFiles("songs", importMusic);
 for (const id of ["music-files", "music-folder"])
@@ -762,6 +899,12 @@ on("confirm-remove-track", async (el) => {
     latest.lists.forEach((l) => (l.ids = l.ids.filter((x) => x !== id)));
     s("songs").delete(id);
     s("audioFiles").delete(id);
+    const prefs = s("prefs");
+    const practiceTrack = prefs.get("meditation-track");
+    practiceTrack.onsuccess = () => {
+      if (practiceTrack.result?.value === id)
+        prefs.put({ id: "meditation-track", value: "silent" });
+    };
   });
   queue = queue.filter((x) => x !== id);
   if (current.id === id) {

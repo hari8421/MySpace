@@ -18,6 +18,7 @@ import { meditatePage } from "./meditate.js";
 import { musicPage, miniPlayer } from "./music.js";
 import { booksPage } from "./reader.js";
 import { journalPage, dayPrompt } from "./journal.js";
+import { calendarPage, selectedDay } from "./calendar.js";
 
 const spaces = [
   {
@@ -49,7 +50,11 @@ const spaces = [
     desc: "Give your thoughts a place to land.",
   },
 ];
-const nav = [{ key: "home", title: "My sanctuary", icon: "home" }, ...spaces];
+const nav = [
+  { key: "home", title: "My sanctuary", icon: "home" },
+  ...spaces,
+  { key: "calendar", title: "Calendar", icon: "calendar" },
+];
 function home() {
   return (
     pageTop(
@@ -107,6 +112,7 @@ const views = {
   music: musicPage,
   books: booksPage,
   journal: journalPage,
+  calendar: calendarPage,
 };
 let renderId = 0;
 async function render() {
@@ -172,6 +178,7 @@ on("add", () =>
         "Journal entry",
         "Open a fresh page to write.",
         "feather",
+        route() === "calendar" ? `data-day="${selectedDay()}"` : "",
       ),
   ),
 );
@@ -190,7 +197,7 @@ on("install", async () => {
 on("device", () => {
   if (android) {
     modal("On this device", dialogTop("On this device") +
-      '<div class="settings-block"><h3>Your Android library</h3><p>Your entries, music, books, and reading progress are stored in Stillroom on this device. Export your journal before clearing app storage or uninstalling.</p>' +
+      '<div class="settings-block"><h3>Your Android library</h3><p>Your calendar photos, entries, music, books, and reading progress are stored in Stillroom on this device. Export your journal before clearing app storage or uninstalling.</p>' +
       button("export-entries", "Export journal", "download", "btn btn-light") +
       '</div><div class="settings-block"><h3>Ready offline</h3><p>The practices, soundscapes, and starter books are included in this installation.</p></div>');
     return;
@@ -200,7 +207,7 @@ on("device", () => {
   modal(
     "On this device",
     dialogTop("On this device") +
-      '<div class="settings-block"><h3>Your personal library</h3><p>Journal entries, imported music, books, and reading progress are stored in this browser on this device. Clearing site data removes them. Keep your original files and export your journal for a backup.</p>' +
+      '<div class="settings-block"><h3>Your personal library</h3><p>Calendar photos, journal entries, imported music, books, and reading progress are stored in this browser on this device. Clearing site data removes them. Keep your original files and export your journal for a backup.</p>' +
       button("export-entries", "Export journal", "download", "btn btn-light") +
       '</div><div class="settings-block"><h3>' +
       (standalone ? "Installed app" : "Install Stillroom") +

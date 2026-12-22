@@ -20,6 +20,7 @@ import {
   refresh,
   route,
   dayStamp,
+  dayKey,
   download,
 } from "./core.js";
 const prompts = [
@@ -36,7 +37,9 @@ let entries = [],
   query = "",
   draft = null,
   lastWrite = Promise.resolve();
-const entryTitle = (e) =>
+export const entryDay = (entry) => entry.day || dayKey(entry.created);
+const entryStamp = (entry) => dayStamp(entryDay(entry) + "T12:00:00");
+export const entryTitle = (e) =>
   e.title.trim() ||
   e.body.trim().split("\n")[0]?.slice(0, 75) ||
   "Untitled entry";
@@ -66,7 +69,7 @@ function entryList() {
           '<button class="entry-card" data-action="edit-entry" ' +
           attrId(e.id) +
           '><span class="entry-date">' +
-          dayStamp(e.updated) +
+          entryStamp(e) +
           "</span><h3>" +
           esc(entryTitle(e)) +
           "</h3><p>" +
@@ -124,7 +127,7 @@ function editor(entry) {
       " Journal</span>" +
       closeBtn() +
       '</div><div class="editor-date">' +
-      dayStamp(active.created) +
+      entryStamp(active) +
       "</div>" +
       (active.prompt
         ? '<div class="writing-prompt">' + esc(active.prompt) + "</div>"
@@ -147,7 +150,8 @@ function editor(entry) {
       className: "editor-dialog",
       onClose: () => {
         draft = null;
-        if (route() === "journal") lastWrite.then(refresh, () => {});
+        if (route() === "journal" || route() === "calendar")
+          lastWrite.then(refresh, () => {});
       },
     },
   );
@@ -157,6 +161,7 @@ on("new-entry", (el) => {
   editor({
     id: uid(),
     created: Date.now(),
+    day: el.dataset.day || dayKey(new Date()),
     updated: null,
     title: "",
     body: "",
@@ -230,7 +235,7 @@ on("export-entries", async () => {
     .map((e) =>
       [
         entryTitle(e),
-        dayStamp(e.created),
+        entryStamp(e),
         e.prompt ? e.prompt + "\n" : "",
         e.body,
       ]
